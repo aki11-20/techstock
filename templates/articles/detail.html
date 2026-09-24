@@ -1,0 +1,27 @@
+<h1>{{ article.title }}</h1>
+<p>著者：{{ article.author_name }}</p>
+<p>概要：{{ article.description or "なし" }}</p>
+<p>タグ：{{ article.tags or "なし" }}</p>
+<p>公開日時：{{ article.published_at or "なし" }}</p>
+<p>
+    既読状態：
+    {% if article.is_read %}
+        既読
+    {% else %}
+        未読
+    {% endif %}
+</p>
+<p>
+    お気に入り：
+    {% if article.is_favorite %}
+        お気に入り
+    {% else %}
+        未登録
+    {% endif %}
+</p>
+<p>
+    元記事：
+    <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">
+        {{ article.url }}
+    </a>
+</p>

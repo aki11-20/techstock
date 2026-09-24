@@ -1,0 +1,43 @@
+<h1>保存済み記事一覧</h1>
+
+<form method="GET" action="{{ url_for('page.article_list') }}">
+    <label for="title">タイトル</label>
+    <input type="text" id="title" name="title" value="{{ title }}">
+
+    <label for="author">著者</label>
+    <input type="text" id="author" name="author" value="{{ author }}">
+
+    <label for="tags">タグ</label>
+    <input type="text" id="tags" name="tags" value="{{ tags }}">
+
+    <label for="published_from">公開日From</label>
+    <input type="date" id="published_from" name="published_from" value="{{ published_from }}">
+
+    <label for="published_to">公開日To</label>
+    <input type="date" id="published_to" name="published_to" value="{{ published_to }}">
+
+    <label for="read_status">既読状態</label>
+    <select id="read_status" name="read_status">
+        <option value="" {% if read_status == "" %}selected{% endif %}>すべて</option>
+        <option value="unread" {% if read_status == "unread" %}selected{% endif %}>未読</option>
+        <option value="read" {% if read_status == "read" %}selected{% endif %}>既読</option>
+    </select>
+
+    <label for="favorite_status">お気に入り</label>
+    <select id="favorite_status" name="favorite_status">
+        <option value="" {% if favorite_status == "" %}selected{% endif %}>すべて</option>
+        <option value="favorite" {% if favorite_status == "favorite" %}selected{% endif %}>お気に入り</option>
+    </select>
+
+    <button type="submit">検索</button>
+</form>
+
+{% for article in articles %}
+    <p>
+        <a href="{{ url_for('page.article_detail', article_id=article.id) }}">
+            {{ article.title }}
+        </a>
+    </p>
+{% else %}
+    <p>保存済みの記事はありません。</p>
+{% endfor %}
