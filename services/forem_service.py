@@ -3,25 +3,27 @@ import requests
 BASE_URL = "https://dev.to/api"
 
 class ForemServiceError(Exception):
-    pass
+    def __init__(self, message, http_status=None):
+        super().__init__(message)
+        self.http_status = http_status
 
-def transform_article(article):
+def transform_article(article, http_status=None):
     required_fields = ["id", "title", "url"]
 
     for field in required_fields:
         if not article.get(field):
             raise ForemServiceError(
-                f"Forem APIの記事データに必須項目がありません: {field}"
+                f"Forem APIの記事データに必須項目がありません: {field}", http_status
             )
 
     if not isinstance(article.get("user"), dict):
-        raise ForemServiceError("Forem APIの記事データに著者情報がありません")
+        raise ForemServiceError("Forem APIの記事データに著者情報がありません", http_status)
 
     if not article["user"].get("name"):
-        raise ForemServiceError("Forem APIの記事データに著者名がありません")
+        raise ForemServiceError("Forem APIの記事データに著者名がありません", http_status)
 
     if not isinstance(article.get("tag_list", []), list):
-        raise ForemServiceError("Forem APIの記事データのタグ形式が不正です")
+        raise ForemServiceError("Forem APIの記事データのタグ形式が不正です", http_status)
 
     return {
         "external_article_id": article["id"],
@@ -53,27 +55,25 @@ def search_articles(query, page=1, per_page=10, top_days=None):
         data = response.json()
 
         if not isinstance(data, list):
-            raise ForemServiceError("Forem APIのレスポンス形式が不正です")
+            raise ForemServiceError("Forem APIのレスポンス形式が不正です", response.status_code)
 
         transformed_articles = []
 
         for article in data:
             if not isinstance(article, dict):
-                raise ForemServiceError("Forem APIの記事データ形式が不正です")
+                raise ForemServiceError("Forem APIの記事データ形式が不正です", response.status_code)
 
-            transformed_articles.append(transform_article(article))
+            transformed_articles.append(transform_article(article, response.status_code))
 
-        return transformed_articles
+        return transformed_articles, response.status_code
 
     except requests.exceptions.Timeout:
         raise ForemServiceError("Forem APIとの通信がタイムアウトしました")
     except requests.exceptions.HTTPError as e:
         raise ForemServiceError(
-            f"Forem APIでHTTPエラーが発生しました: {e.response.status_code}"
+            f"Forem APIでHTTPエラーが発生しました: {e.response.status_code}", e.response.status_code
         )
     except requests.exceptions.ConnectionError:
         raise ForemServiceError("Forem APIに接続できませんでした")
     except requests.exceptions.JSONDecodeError:
-        raise ForemServiceError("Forem APIから不正なJSONが返されました")
-    except KeyError:
-        raise ForemServiceError("Forem APIのレスポンスに必要なデータがありません")
+        raise ForemServiceError("Forem APIから不正なJSONが返されました", response.status_code)
