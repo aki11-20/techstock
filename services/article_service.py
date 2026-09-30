@@ -1,4 +1,5 @@
 from models.article import Article
+from extensions import db
 from datetime import datetime, timedelta
 
 def get_articles(
@@ -45,3 +46,42 @@ def get_articles(
 
 def get_article_by_id(article_id):
     return Article.query.get(article_id)
+
+def get_article_by_external_id(external_article_id):
+    return Article.query.filter_by(
+        external_article_id=external_article_id
+    ).first()
+
+def save_article(article_data):
+    existing_article = get_article_by_external_id(
+        article_data["external_article_id"]
+    )
+    if existing_article is not None:
+        return None
+
+    tags = ",".join(article_data["tags"])
+
+    published_at = None
+    if article_data["published_at"]:
+        published_at = datetime.fromisoformat(
+            article_data["published_at"].replace("Z", "+00:00")
+        )
+
+    article = Article()
+    article.external_article_id = article_data["external_article_id"]
+    article.title = article_data["title"]
+    article.description = article_data.get("description")
+    article.url = article_data["url"]
+    article.author_name = article_data["author_name"]
+    article.tags = tags
+    article.published_at = published_at
+    article.cover_image_url = article_data.get("cover_image_url")
+
+    try:
+        db.session.add(article)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    return article

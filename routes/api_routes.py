@@ -1,6 +1,7 @@
 from flask import Blueprint, request, current_app
-from services.forem_service import search_articles, ForemServiceError
+from services.forem_service import search_articles, get_article_detail, ForemServiceError
 from services.search_history_service import save_search_history
+from services.article_service import save_article
 
 api_bp = Blueprint("api", __name__)
 
@@ -98,3 +99,45 @@ def external_articles():
         }, 502
 
     return {"articles": articles}
+
+@api_bp.route("/api/external-articles/<external_article_id>/save", methods=["POST"])
+def save_external_article(external_article_id):
+    if not external_article_id.isdigit():
+        return {
+            "success": False,
+            "message": "external_article_idは1以上の整数を指定してください"
+        }, 400
+
+    external_article_id = int(external_article_id)
+    if external_article_id < 1:
+        return {
+            "success": False,
+            "message": "external_article_idは1以上の整数を指定してください"
+        }, 400
+
+    try:
+        article_data, http_status = get_article_detail(external_article_id)
+    except ForemServiceError as e:
+        return {
+            "success": False,
+            "message": "外部記事の取得に失敗しました"
+        }, 502
+
+    try:
+        saved_article = save_article(article_data)
+    except Exception:
+        current_app.logger.exception("記事の保存に失敗しました")
+        return {
+            "success": False,
+            "message": "記事の保存に失敗しました"
+        }, 500
+
+    if saved_article is None:
+        return {
+            "success": False,
+            "message": "この記事はすでに保存されています"
+        }, 409
+    return {
+        "success": True,
+        "message": "記事を保存しました"
+    }, 201
