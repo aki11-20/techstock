@@ -39,3 +39,7 @@ def article_detail(article_id):
         abort(404)
 
     return render_template("articles/detail.html", article=article)
+
+@page_bp.route("/external-articles")
+def external_article_search():
+    return render_template("external_articles.html")

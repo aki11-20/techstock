@@ -1,7 +1,7 @@
 from flask import Blueprint, request, current_app
 from services.forem_service import search_articles, get_article_detail, ForemServiceError
 from services.search_history_service import save_search_history
-from services.article_service import save_article
+from services.article_service import save_article, get_article_by_external_id
 
 api_bp = Blueprint("api", __name__)
 
@@ -79,6 +79,8 @@ def external_articles():
             current_app.logger.exception("検索履歴の保存に失敗しました")
 
     except ForemServiceError as e:
+        current_app.logger.error(f"Forem API検索エラー: {e}")
+
         try:
             save_search_history(
                 query,
@@ -97,6 +99,13 @@ def external_articles():
             "success": False,
             "message": "外部記事の取得に失敗しました"
         }, 502
+
+    for article in articles:
+        saved_article = get_article_by_external_id(
+            article["external_article_id"]
+        )
+
+        article["is_saved"] = saved_article is not None
 
     return {"articles": articles}
 
