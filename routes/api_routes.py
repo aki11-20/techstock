@@ -1,7 +1,7 @@
 from flask import Blueprint, request, current_app
 from services.forem_service import search_articles, get_article_detail, ForemServiceError
 from services.search_history_service import save_search_history
-from services.article_service import save_article, get_article_by_external_id
+from services.article_service import save_article, get_article_by_external_id, update_read_status, update_favorite_status
 
 api_bp = Blueprint("api", __name__)
 
@@ -150,3 +150,105 @@ def save_external_article(external_article_id):
         "success": True,
         "message": "記事を保存しました"
     }, 201
+
+@api_bp.route("/api/articles/<article_id>/read", methods=["PATCH"])
+def update_article_read(article_id):
+    if not article_id.isdigit():
+        return {
+            "success": False,
+            "message": "article_idは1以上の整数を指定してください"
+        }, 400
+
+    article_id = int(article_id)
+
+    if article_id < 1:
+        return {
+            "success": False,
+            "message": "article_idは1以上の整数を指定してください"
+        }, 400
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return {
+            "success": False,
+            "message": "JSON形式でデータを送信してください"
+        }, 400
+
+    if "is_read" not in data or not isinstance(data["is_read"], bool):
+        return {
+            "success": False,
+            "message": "is_readはtrueまたはfalseを指定してください"
+        }, 400
+
+    try:
+        article = update_read_status(article_id, data["is_read"])
+    except Exception:
+        current_app.logger.exception("既読状態の更新に失敗しました")
+        return {
+            "success": False,
+            "message": "既読状態の更新に失敗しました"
+        }, 500
+
+    if article is None:
+        return {
+            "success": False,
+            "message": "記事が見つかりません"
+        }, 404
+
+    return {
+        "success": True,
+        "message": "既読状態を更新しました",
+        "is_read": article.is_read
+    }
+
+@api_bp.route("/api/articles/<article_id>/favorite", methods=["PATCH"])
+def update_article_favorite(article_id):
+    if not article_id.isdigit():
+        return {
+            "success": False,
+            "message": "article_idは1以上の整数を指定してください"
+        }, 400
+
+    article_id = int(article_id)
+
+    if article_id < 1:
+        return {
+            "success": False,
+            "message": "article_idは1以上の整数を指定してください"
+        }, 400
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return {
+            "success": False,
+            "message": "JSON形式でデータを送信してください"
+        }, 400
+
+    if "is_favorite" not in data or not isinstance(data["is_favorite"], bool):
+        return {
+            "success": False,
+            "message": "is_favoriteはtrueまたはfalseを指定してください"
+        }, 400
+
+    try:
+        article = update_favorite_status(article_id, data["is_favorite"])
+    except Exception:
+        current_app.logger.exception("お気に入り状態の更新に失敗しました")
+        return {
+            "success": False,
+            "message": "お気に入り状態の更新に失敗しました"
+        }, 500
+
+    if article is None:
+        return {
+            "success": False,
+            "message": "記事が見つかりません"
+        }, 404
+
+    return {
+        "success": True,
+        "message": "お気に入り状態を更新しました",
+        "is_favorite": article.is_favorite
+    }

@@ -33,11 +33,63 @@
 </form>
 
 {% for article in articles %}
-    <p>
-        <a href="{{ url_for('page.article_detail', article_id=article.id) }}">
-            {{ article.title }}
-        </a>
-    </p>
+    <div>
+        <p>
+            <a href="{{ url_for('page.article_detail', article_id=article.id) }}">
+                {{ article.title }}
+            </a>
+        </p>
+
+        <p>
+            既読状態:
+            <span class="read-status">
+                {% if article.is_read %}
+                    既読
+                {% else %}
+                    未読
+                {% endif %}
+            </span>
+        </p>
+
+        <button
+            type="button"
+            class="read-button"
+            data-article-id="{{ article.id }}"
+            data-is-read="{{ 'true' if article.is_read else 'false' }}"
+        >
+            {% if article.is_read %}
+                未読にする
+            {% else %}
+                既読にする
+            {% endif %}
+        </button>
+
+        <p>
+            お気に入り:
+            <span class="favorite-status">
+                {% if article.is_favorite %}
+                    お気に入り
+                {% else %}
+                    未登録
+                {% endif %}
+            </span>
+        </p>
+
+        <button
+            type="button"
+            class="favorite-button"
+            data-article-id="{{ article.id }}"
+            data-is-favorite="{{ 'true' if article.is_favorite else 'false' }}"
+        >
+            {% if article.is_favorite %}
+                お気に入り解除
+            {% else %}
+                お気に入りにする
+            {% endif %}
+        </button>
+    </div>
 {% else %}
     <p>保存済みの記事はありません。</p>
 {% endfor %}
+
+<script src="{{ url_for('static', filename='js/articles.js') }}"></script>

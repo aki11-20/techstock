@@ -52,6 +52,38 @@ def get_article_by_external_id(external_article_id):
         external_article_id=external_article_id
     ).first()
 
+def update_read_status(article_id, is_read):
+    article = get_article_by_id(article_id)
+
+    if article is None:
+        return None
+
+    article.is_read = is_read
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    return article
+
+def update_favorite_status(article_id, is_favorite):
+    article = get_article_by_id(article_id)
+
+    if article is None:
+        return None
+
+    article.is_favorite = is_favorite
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    return article
+
 def save_article(article_data):
     existing_article = get_article_by_external_id(
         article_data["external_article_id"]
