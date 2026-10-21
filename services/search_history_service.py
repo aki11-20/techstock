@@ -29,3 +29,12 @@ def save_search_history(
     except Exception:
         db.session.rollback()
         raise
+
+def get_search_histories():
+    statement = db.select(ApiSearchHistory).order_by(
+        ApiSearchHistory.searched_at.desc()
+    )
+
+    histories = db.session.execute(statement).scalars().all()
+
+    return histories

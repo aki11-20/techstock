@@ -1,0 +1,22 @@
+<h1>API検索履歴</h1>
+{% for history in histories %}
+<p>
+  検索キーワード: {{ history.query }}<br />
+  ページ: {{ history.page }}<br />
+  1ページの件数: {{ history.per_page }}<br />
+  検索対象日数: {% if history.top_days is not none %} {{ history.top_days }} {%
+  else %} 指定なし {% endif %}
+  <br />
+  取得件数: {{ history.result_count }}<br />
+  HTTPステータス: {% if history.http_status is not none %} {{
+  history.http_status }} {% else %} 取得できず {% endif %}
+  <br />
+  検索日時: {{ history.searched_at }}<br />
+  成否: {% if history.success %} 成功 {% else %} 失敗 {% endif %} {% if not
+  history.success %}
+  <br />
+  エラー内容: {{ history.error_message }} {% endif %}
+</p>
+{% else %}
+<p>API検索履歴はありません。</p>
+{% endfor %}
