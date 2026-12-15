@@ -166,13 +166,11 @@ def test_save_external_article_success(
 
 def test_save_external_article_duplicate(
     client,
-    article_data,
     saved_article
 ):
     with patch(
-        "routes.api_routes.get_article_detail",
-        return_value=(article_data, 200)
-    ):
+        "routes.api_routes.get_article_detail"
+    ) as mock_detail:
         response = client.post(
             "/api/external-articles/123/save"
         )
@@ -181,6 +179,7 @@ def test_save_external_article_duplicate(
     assert response.get_json()["success"] is False
     assert len(get_articles()) == 1
 
+    mock_detail.assert_not_called()
 
 @pytest.mark.parametrize(
     "external_id",
@@ -318,3 +317,259 @@ def test_update_article_status_invalid_json(
 
     assert response.status_code == 400
     assert response.get_json()["success"] is False
+
+def test_save_external_article_duplicate_check_error(client):
+    with patch(
+        "routes.api_routes.get_article_by_external_id",
+        side_effect=RuntimeError("DB error")
+    ), patch(
+        "routes.api_routes.get_article_detail"
+    ) as mock_detail:
+        response = client.post(
+            "/api/external-articles/123/save"
+        )
+
+    assert response.status_code == 500
+    assert response.get_json()["success"] is False
+    assert response.get_json()["message"] == (
+        "保存済み記事の確認に失敗しました"
+    )
+
+    mock_detail.assert_not_called()
+
+def test_save_external_article_duplicate_in_service(
+    client,
+    article_data
+):
+    with patch(
+        "routes.api_routes.get_article_detail",
+        return_value=(article_data, 200)
+    ), patch(
+        "routes.api_routes.save_article",
+        return_value=None
+    ) as mock_save:
+        response = client.post(
+            "/api/external-articles/123/save"
+        )
+
+    assert response.status_code == 409
+    assert response.get_json()["success"] is False
+    assert response.get_json()["message"] == (
+        "この記事はすでに保存されています"
+    )
+
+    mock_save.assert_called_once_with(article_data)
+
+def test_external_articles_unexpected_error(client):
+    with patch(
+        "routes.api_routes.search_articles",
+        side_effect=RuntimeError("internal error")
+    ):
+        response = client.get(
+            "/api/external-articles?q=flask"
+        )
+
+    assert response.status_code == 500
+    assert response.is_json
+    assert response.get_json()["success"] is False
+    assert response.get_json()["message"] == (
+        "外部記事の検索中にエラーが発生しました"
+    )
+
+    history = db.session.execute(
+        db.select(ApiSearchHistory)
+    ).scalar_one()
+
+    assert history.query == "flask"
+    assert history.result_count == 0
+    assert history.http_status is None
+    assert history.success is False
+    assert history.error_message == (
+        "外部API検索中に想定外のエラーが発生しました"
+    )
+
+    assert "internal error" not in response.get_data(
+        as_text=True
+    )
+
+@pytest.mark.parametrize(
+    "search_success",
+    [True, False]
+)
+def test_external_articles_history_save_error(
+    client,
+    article_data,
+    search_success
+):
+    with patch(
+        "routes.api_routes.search_articles"
+    ) as mock_search, patch(
+        "routes.api_routes.save_search_history",
+        side_effect=RuntimeError("history DB error")
+    ) as mock_history:
+
+        if search_success:
+            mock_search.return_value = (
+                [article_data], 200
+            )
+        else:
+            mock_search.side_effect = ForemServiceError(
+                "外部APIエラー", 429
+            )
+
+        response = client.get(
+            "/api/external-articles?q=flask"
+        )
+
+    if search_success:
+        assert response.status_code == 200
+        assert len(response.get_json()["articles"]) == 1
+    else:
+        assert response.status_code == 502
+        assert response.get_json()["success"] is False
+
+    mock_history.assert_called_once()
+
+@pytest.mark.parametrize(
+    "method, path, expected_status",
+    [
+        ("GET", "/api/not-found", 404),
+        ("POST", "/api/external-articles", 405),
+    ]
+)
+def test_api_http_error_json(
+    client,
+    method,
+    path,
+    expected_status
+):
+    response = client.open(path, method=method)
+
+    assert response.status_code == expected_status
+    assert response.is_json
+
+    data = response.get_json()
+
+    assert data["success"] is False
+    assert data["message"]
+
+    if expected_status == 405:
+        assert "GET" in response.headers["Allow"]
+
+def test_api_unexpected_error_json(client):
+    with patch(
+        "routes.api_routes.get_article_detail",
+        side_effect=RuntimeError("internal error")
+    ):
+        response = client.post(
+            "/api/external-articles/123/save"
+        )
+
+    assert response.status_code == 500
+    assert response.is_json
+    assert response.get_json()["success"] is False
+
+    assert "internal error" not in response.get_data(
+        as_text=True
+    )
+
+def test_external_articles_success_logs(
+    client,
+    article_data,
+    caplog
+):
+    with caplog.at_level("INFO"):
+        with patch(
+            "routes.api_routes.search_articles",
+            return_value=([article_data], 200)
+        ):
+            response = client.get(
+                "/api/external-articles?q=flask"
+            )
+
+    assert response.status_code == 200
+    assert "外部API検索開始" in caplog.text
+    assert "外部API検索終了" in caplog.text
+    assert "query='flask'" in caplog.text
+    assert "http_status=200" in caplog.text
+    assert "result_count=1" in caplog.text
+    assert "success=True" in caplog.text
+
+def test_external_articles_error_logs(client, caplog):
+    with caplog.at_level("INFO"):
+        with patch(
+            "routes.api_routes.search_articles",
+            side_effect=ForemServiceError(
+                "通信がタイムアウトしました"
+            )
+        ):
+            response = client.get(
+                "/api/external-articles?q=flask"
+            )
+
+    assert response.status_code == 502
+    assert "外部API検索開始" in caplog.text
+    assert "外部API検索終了" in caplog.text
+    assert "http_status=None" in caplog.text
+    assert "result_count=0" in caplog.text
+    assert "success=False" in caplog.text
+    assert "タイムアウト" in caplog.text
+
+def test_save_external_article_logs(
+    client,
+    article_data,
+    caplog
+):
+    with caplog.at_level("INFO"):
+        with patch(
+            "routes.api_routes.get_article_detail",
+            return_value=(article_data, 200)
+        ) as mock_detail:
+            first_response = client.post(
+                "/api/external-articles/123/save"
+            )
+
+            second_response = client.post(
+                "/api/external-articles/123/save"
+            )
+
+    assert first_response.status_code == 201
+    assert second_response.status_code == 409
+
+    assert "記事保存成功" in caplog.text
+    assert "重複保存を検知しました" in caplog.text
+    assert "external_article_id=123" in caplog.text
+
+    mock_detail.assert_called_once_with(123)
+
+@pytest.mark.parametrize(
+    "endpoint, field, expected_log",
+    [
+        ("read", "is_read", "既読状態更新成功"),
+        (
+            "favorite",
+            "is_favorite",
+            "お気に入り状態更新成功"
+        ),
+    ]
+)
+def test_update_article_status_logs(
+    client,
+    saved_article,
+    endpoint,
+    field,
+    expected_log,
+    caplog
+):
+    article_id = saved_article.id
+
+    with caplog.at_level("INFO"):
+        response = client.patch(
+            f"/api/articles/{article_id}/{endpoint}",
+            json={field: True}
+        )
+
+    assert response.status_code == 200
+    assert expected_log in caplog.text
+    assert f"article_id={article_id}" in caplog.text
+    assert f"{field}=True" in caplog.text

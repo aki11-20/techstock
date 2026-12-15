@@ -7,6 +7,7 @@ from models.api_search_history import ApiSearchHistory
 from routes.api_routes import api_bp
 from routes.page_routes import page_bp
 from pathlib import Path
+from utils.error_handlers import register_error_handlers
 
 @pytest.fixture
 def app():
@@ -28,6 +29,8 @@ def app():
 
     test_app.register_blueprint(api_bp)
     test_app.register_blueprint(page_bp)
+
+    register_error_handlers(test_app)
 
     with test_app.app_context():
         db.create_all()

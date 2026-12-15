@@ -39,16 +39,29 @@ def article_list():
         from_date = _parse_date(published_from)
 
         if from_date is None:
-            return "公開日Fromは正しい日付を指定してください。", 400
+            return render_template(
+                "error.html",
+                status_code=400,
+                message="公開日Fromは正しい日付を指定してください。"
+            ), 400
 
     if published_to:
         to_date = _parse_date(published_to)
 
         if to_date is None or published_to == "9999-12-31":
-            return "公開日Toは正しい範囲の日付を指定してください。", 400
+            return render_template(
+                "error.html",
+                status_code=400,
+                message="公開日Toは正しい範囲の日付を指定してください。"
+            ), 400
 
     if from_date and to_date and from_date > to_date:
-        return "公開日Fromは公開日To以前の日付を指定してください。", 400
+        return render_template(
+            "error.html",
+            status_code=400,
+            message="公開日Fromは公開日To以前の日付を指定してください。"
+        ), 400
+
     articles = get_articles(
         title,
         author,

@@ -4,6 +4,7 @@ from services.search_history_service import save_search_history
 from services.article_service import (
     save_article,
     get_saved_external_ids,
+    get_article_by_external_id,
     update_read_status,
     update_favorite_status
 )
@@ -76,9 +77,23 @@ def external_articles():
             "message": "検索キーワードは100文字以内で指定してください"
         }, 400
 
+    current_app.logger.info(
+        "外部API検索開始: query=%r page=%s per_page=%s top=%s",
+        query,
+        page,
+        per_page,
+        top_days
+    )
+
     try:
         articles, http_status = search_articles(query, page, per_page, top_days)
 
+        current_app.logger.info(
+            "外部API検索終了: query=%r http_status=%s result_count=%s success=True",
+            query,
+            http_status,
+            len(articles)
+        )
         try:
             save_search_history(
                 query,
@@ -94,7 +109,12 @@ def external_articles():
             current_app.logger.exception("検索履歴の保存に失敗しました")
 
     except ForemServiceError as e:
-        current_app.logger.error(f"Forem API検索エラー: {e}")
+        current_app.logger.error(
+            "外部API検索終了: query=%r http_status=%s result_count=0 success=False error=%s",
+            query,
+            e.http_status,
+            str(e)
+        )
 
         try:
             save_search_history(
@@ -114,6 +134,33 @@ def external_articles():
             "success": False,
             "message": "外部記事の取得に失敗しました"
         }, 502
+
+    except Exception:
+        current_app.logger.exception(
+            "外部API検索終了: query=%r http_status=None result_count=0 success=False 想定外のエラー",
+            query
+        )
+
+        try:
+            save_search_history(
+                query,
+                top_days,
+                page,
+                per_page,
+                0,
+                None,
+                False,
+                "外部API検索中に想定外のエラーが発生しました"
+            )
+        except Exception:
+            current_app.logger.exception(
+                "検索履歴の保存に失敗しました"
+            )
+
+        return {
+            "success": False,
+            "message": "外部記事の検索中にエラーが発生しました"
+        }, 500
 
     external_article_ids = [
         article["external_article_id"]
@@ -152,6 +199,30 @@ def save_external_article(external_article_id):
         }, 400
 
     try:
+        existing_article = get_article_by_external_id(
+            external_article_id
+        )
+
+    except Exception:
+        current_app.logger.exception("保存済み記事の確認に失敗しました")
+
+        return {
+            "success": False,
+            "message": "保存済み記事の確認に失敗しました"
+        }, 500
+
+    if existing_article is not None:
+        current_app.logger.warning(
+            "重複保存を検知しました: external_article_id=%s",
+            external_article_id
+        )
+
+        return {
+            "success": False,
+            "message": "この記事はすでに保存されています"
+        }, 409
+
+    try:
         article_data, _ = get_article_detail(external_article_id)
 
     except ForemServiceError as e:
@@ -164,18 +235,31 @@ def save_external_article(external_article_id):
 
     try:
         saved_article = save_article(article_data)
+
     except Exception:
         current_app.logger.exception("記事の保存に失敗しました")
+
         return {
             "success": False,
             "message": "記事の保存に失敗しました"
         }, 500
 
     if saved_article is None:
+        current_app.logger.warning(
+            "重複保存を検知しました: external_article_id=%s",
+            external_article_id
+        )
+
         return {
             "success": False,
             "message": "この記事はすでに保存されています"
         }, 409
+
+    current_app.logger.info(
+        "記事保存成功: external_article_id=%s",
+        external_article_id
+    )
+
     return {
         "success": True,
         "message": "記事を保存しました"
@@ -219,6 +303,12 @@ def update_article_read(article_id):
             "success": False,
             "message": "記事が見つかりません"
         }, 404
+
+    current_app.logger.info(
+        "既読状態更新成功: article_id=%s is_read=%s",
+        article_id,
+        article.is_read
+    )
 
     return {
         "success": True,
@@ -264,6 +354,12 @@ def update_article_favorite(article_id):
             "success": False,
             "message": "記事が見つかりません"
         }, 404
+
+    current_app.logger.info(
+        "お気に入り状態更新成功: article_id=%s is_favorite=%s",
+        article_id,
+        article.is_favorite
+    )
 
     return {
         "success": True,
