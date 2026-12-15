@@ -1,6 +1,7 @@
 import requests
 
 from datetime import datetime
+from utils.url_utils import is_safe_http_url
 
 BASE_URL = "https://dev.to/api"
 
@@ -33,6 +34,12 @@ def transform_article(article, http_status=None):
             raise ForemServiceError(
                 f"Forem APIの記事データの値が不正です: {field}", http_status
             )
+
+    if not is_safe_http_url(article["url"]):
+        raise ForemServiceError(
+            "Forem APIの記事URLが不正です",
+            http_status
+        )
 
     if not isinstance(article.get("user"), dict):
         raise ForemServiceError("Forem APIの記事データに著者情報がありません", http_status)
@@ -67,6 +74,11 @@ def transform_article(article, http_status=None):
                 f"Forem APIの記事データの値が不正です: {field}", http_status
             )
 
+    cover_image_url = article.get("cover_image")
+
+    if not is_safe_http_url(cover_image_url):
+        cover_image_url = None
+
     published_at = article.get("published_at")
 
     if published_at is not None:
@@ -88,7 +100,7 @@ def transform_article(article, http_status=None):
         "tags": tag_list,
         "published_at": published_at,
         "url": article["url"],
-        "cover_image_url": article.get("cover_image")
+        "cover_image_url": cover_image_url
     }
 
 def _request_json(url, params=None):

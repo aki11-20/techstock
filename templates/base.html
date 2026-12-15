@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}TechStock{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    {% block extra_head %}{% endblock %}
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <aside class="sidebar">
+            <a class="brand" href="{{ url_for('page.dashboard') }}">
+                <span class="brand-name">TechStock</span>
+                <span class="brand-description">
+                    ARTICLE MANAGEMENT
+                </span>
+            </a>
+
+            <nav class="sidebar-nav" aria-label="メインメニュー">
+
+                <p class="nav-label">MENU</p>
+
+                <a href="{{ url_for('page.dashboard') }}"
+                   class="nav-link {% if request.endpoint == 'page.dashboard' %}active{% endif %}">
+                    ダッシュボード
+                </a>
+
+                <a href="{{ url_for('page.external_article_search') }}"
+                   class="nav-link {% if request.endpoint == 'page.external_article_search' %}active{% endif %}">
+                    外部記事検索
+                </a>
+
+                <a href="{{ url_for('page.article_list') }}"
+                   class="nav-link {% if request.endpoint in ['page.article_list', 'page.article_detail'] %}active{% endif %}">
+                    保存記事一覧
+                </a>
+
+                <a href="{{ url_for('page.api_search_history_list') }}"
+                   class="nav-link {% if request.endpoint == 'page.api_search_history_list' %}active{% endif %}">
+                    API検索履歴
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                Powered by Forem API
+            </div>
+        </aside>
+
+        <div class="main-layout">
+
+            <header class="app-header">
+                <span>技術記事収集・管理システム</span>
+            </header>
+
+            <main class="main-content">
+                {% block content %}{% endblock %}
+            </main>
+
+        </div>
+
+    </div>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

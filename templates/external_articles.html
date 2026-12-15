@@ -1,30 +1,74 @@
-<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>外部記事検索</title>
-  </head>
-  <body>
-    <h1>外部記事検索</h1>
-    <form id="search-form">
+{% extends "base.html" %} {% block title %}外部記事検索 | TechStock{% endblock
+%} {% block content %}
+
+<div class="page-heading">
+  <h1 class="page-title">外部記事検索</h1>
+  <p class="page-description">Forem APIから技術記事を検索して保存できます。</p>
+</div>
+
+<section class="card search-panel">
+  <form id="search-form" class="external-search-form">
+    <div class="form-group">
       <label for="keyword">検索キーワード</label>
-      <input type="text" id="keyword" name="q" required maxlength="100" />
 
-      <label for="top-days">検索対象期間(日)</label>
-      <input type="number" id="top-days" name="top" min="1" />
-
-      <button type="submit" id="search-button">検索</button>
-    </form>
-
-    <div id="search-results"></div>
-
-    <div id="pagination">
-      <button type="button" id="previous-button" disabled>前へ</button>
-      <span id="current-page">1ページ目</span>
-      <button type="button" id="next-button">次へ</button>
+      <input
+        type="text"
+        id="keyword"
+        name="q"
+        class="form-control"
+        placeholder="例：Python、Flask、Laravel"
+        required
+        maxlength="100"
+      />
     </div>
 
-    <script src="{{ url_for('static', filename='js/external_articles.js') }}"></script>
-  </body>
-</html>
+    <div class="form-group">
+      <label for="top-days">検索対象期間（日）</label>
+
+      <input
+        type="number"
+        id="top-days"
+        name="top"
+        class="form-control"
+        placeholder="指定なし"
+        min="1"
+        max="2147483647"
+      />
+    </div>
+
+    <button type="submit" id="search-button" class="btn btn-primary">
+      検索
+    </button>
+  </form>
+</section>
+
+<section class="search-results-section">
+  <h2 class="section-title">検索結果</h2>
+
+  <div id="search-results" aria-live="polite">
+    <p class="search-message">
+      キーワードを入力して技術記事を検索してください。
+    </p>
+  </div>
+
+  <div id="pagination" class="pagination">
+    <button
+      type="button"
+      id="previous-button"
+      class="btn btn-secondary"
+      disabled
+    >
+      前へ
+    </button>
+
+    <span id="current-page">1ページ目</span>
+
+    <button type="button" id="next-button" class="btn btn-secondary" disabled>
+      次へ
+    </button>
+  </div>
+</section>
+
+{% endblock %} {% block scripts %}
+<script src="{{ url_for('static', filename='js/external_articles.js') }}"></script>
+{% endblock %}

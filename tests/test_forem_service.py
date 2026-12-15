@@ -278,3 +278,35 @@ def test_get_article_detail_invalid_response():
             get_article_detail(123)
 
     assert exc_info.value.http_status == 200
+
+@pytest.mark.parametrize(
+    "invalid_url",
+    [
+        "javascript:alert(1)",
+        "data:text/html,test",
+        "file:///etc/passwd",
+        "invalid-url",
+        "https://",
+    ]
+)
+def test_transform_article_with_invalid_url(
+    article_data,
+    invalid_url
+):
+    article_data["url"] = invalid_url
+
+    with pytest.raises(
+        ForemServiceError,
+        match="記事URLが不正です"
+    ):
+        transform_article(article_data)
+
+
+def test_transform_article_with_invalid_cover_url(
+    article_data
+):
+    article_data["cover_image"] = "javascript:alert(1)"
+
+    result = transform_article(article_data)
+
+    assert result["cover_image_url"] is None

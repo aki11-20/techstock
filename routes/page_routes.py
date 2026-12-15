@@ -3,8 +3,13 @@ from services.article_service import get_articles, get_article_by_id
 from services.search_history_service import get_search_histories
 from services.dashboard_service import get_dashboard_counts
 from datetime import datetime
+from utils.url_utils import is_safe_http_url
 
 page_bp = Blueprint("page", __name__)
+
+@page_bp.app_template_test("safe_http_url")
+def safe_http_url(value):
+    return is_safe_http_url(value)
 
 def _parse_date(value):
     try:

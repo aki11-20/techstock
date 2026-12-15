@@ -1,95 +1,226 @@
-<h1>保存済み記事一覧</h1>
+{% extends "base.html" %} {% block title %}保存記事一覧 | TechStock{% endblock
+%} {% block content %}
 
-<form method="GET" action="{{ url_for('page.article_list') }}">
-    <label for="title">タイトル</label>
-    <input type="text" id="title" name="title" value="{{ title }}">
+<div class="page-heading">
+  <h1 class="page-title">保存記事一覧</h1>
+  <p class="page-description">保存した技術記事の検索・閲覧・管理ができます。</p>
+</div>
 
-    <label for="author">著者</label>
-    <input type="text" id="author" name="author" value="{{ author }}">
+<section class="card search-panel">
+  <h2 class="section-title">検索条件</h2>
 
-    <label for="tags">タグ</label>
-    <input type="text" id="tags" name="tags" value="{{ tags }}">
+  <form method="GET" action="{{ url_for('page.article_list') }}">
+    <div class="saved-search-form">
+      <div class="form-group">
+        <label for="title">タイトル</label>
+        <input
+          type="text"
+          id="title"
+          name="title"
+          class="form-control"
+          value="{{ title }}"
+          placeholder="記事タイトル"
+        />
+      </div>
 
-    <label for="published_from">公開日From</label>
-    <input type="date" id="published_from" name="published_from" value="{{ published_from }}">
+      <div class="form-group">
+        <label for="author">著者</label>
+        <input
+          type="text"
+          id="author"
+          name="author"
+          class="form-control"
+          value="{{ author }}"
+          placeholder="著者名"
+        />
+      </div>
 
-    <label for="published_to">公開日To</label>
-    <input type="date" id="published_to" name="published_to" value="{{ published_to }}">
+      <div class="form-group">
+        <label for="tags">タグ</label>
+        <input
+          type="text"
+          id="tags"
+          name="tags"
+          class="form-control"
+          value="{{ tags }}"
+          placeholder="例：python"
+        />
+      </div>
 
-    <label for="read_status">既読状態</label>
-    <select id="read_status" name="read_status">
-        <option value="" {% if read_status == "" %}selected{% endif %}>すべて</option>
-        <option value="unread" {% if read_status == "unread" %}selected{% endif %}>未読</option>
-        <option value="read" {% if read_status == "read" %}selected{% endif %}>既読</option>
-    </select>
+      <div class="form-group">
+        <label for="published_from">公開日From（UTC）</label>
+        <input
+          type="date"
+          id="published_from"
+          name="published_from"
+          class="form-control"
+          value="{{ published_from }}"
+        />
+      </div>
 
-    <label for="favorite_status">お気に入り</label>
-    <select id="favorite_status" name="favorite_status">
-        <option value="" {% if favorite_status == "" %}selected{% endif %}>すべて</option>
-        <option value="favorite" {% if favorite_status == "favorite" %}selected{% endif %}>お気に入り</option>
-    </select>
+      <div class="form-group">
+        <label for="published_to">公開日To（UTC）</label>
+        <input
+          type="date"
+          id="published_to"
+          name="published_to"
+          class="form-control"
+          value="{{ published_to }}"
+        />
+      </div>
 
-    <button type="submit">検索</button>
-</form>
+      <div class="form-group">
+        <label for="read_status">既読状態</label>
 
-{% for article in articles %}
-    <div>
-        <p>
-            <a href="{{ url_for('page.article_detail', article_id=article.id) }}">
-                {{ article.title }}
-            </a>
-        </p>
+        <select id="read_status"
+          name="read_status"
+          class="form-control">
 
-        <p>
-            既読状態:
-            <span class="read-status">
-                {% if article.is_read %}
-                    既読
-                {% else %}
-                    未読
-                {% endif %}
-            </span>
-        </p>
+          <option value="" {{ 'selected' if read_status == '' else '' }}>
+            すべて
+          </option>
 
-        <button
+          <option value="unread" {{ 'selected' if read_status == 'unread' else '' }}>
+            未読
+          </option>
+
+          <option value="read" {{ 'selected' if read_status == 'read' else '' }}>
+            既読
+          </option>
+
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="favorite_status">お気に入り</label>
+
+        <select id="favorite_status"
+          name="favorite_status"
+          class="form-control">
+
+            <option value="" {{ 'selected' if favorite_status == '' else '' }}>
+              すべて
+            </option>
+
+            <option value="favorite" {{ 'selected' if favorite_status == 'favorite' else '' }}>
+              お気に入り
+            </option>
+
+        </select>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">検索</button>
+
+      <a href="{{ url_for('page.article_list') }}" class="btn btn-secondary">
+        リセット
+      </a>
+    </div>
+  </form>
+</section>
+
+<section class="saved-articles-section">
+  <div class="results-heading">
+    <h2 class="section-title">保存記事</h2>
+    <span class="result-count"> {{ articles | length }}件 </span>
+  </div>
+
+  <div class="saved-articles-grid">
+    {% for article in articles %}
+
+    <article class="saved-article-card">
+      <h3 class="article-title">
+        <a href="{{ url_for('page.article_detail', article_id=article.id) }}">
+          {{ article.title }}
+        </a>
+      </h3>
+
+      <div class="article-meta">
+        <span>著者：{{ article.author_name }}</span>
+
+        <span>
+          公開日： {{ article.published_at.strftime('%Y/%m/%d') if
+          article.published_at else '不明' }} (UTC)
+        </span>
+
+        <span>
+          保存日： {{ article.saved_at.strftime('%Y/%m/%d') if article.saved_at
+          else '不明' }} (UTC)
+        </span>
+      </div>
+
+      <p class="article-description">{{ article.description or "概要なし" }}</p>
+
+      <div class="tag-list">
+        {% if article.tags %} {% for tag in article.tags.split(",") %}
+        <span class="tag">{{ tag }}</span>
+        {% endfor %} {% else %}
+        <span class="muted-text">タグなし</span>
+        {% endif %}
+      </div>
+
+      <div class="saved-article-footer">
+        <div class="article-statuses">
+          <span
+            class="status-label read-status"
+            data-active="{{ 'true' if article.is_read else 'false' }}"
+          >
+            {{ '既読' if article.is_read else '未読' }}
+          </span>
+
+          <span
+            class="status-label favorite-status"
+            data-active="{{ 'true' if article.is_favorite else 'false' }}"
+          >
+            {{ 'お気に入り' if article.is_favorite else '未登録' }}
+          </span>
+        </div>
+
+        <div class="article-controls">
+          <button
             type="button"
-            class="read-button"
+            class="btn btn-secondary read-button"
             data-article-id="{{ article.id }}"
             data-is-read="{{ 'true' if article.is_read else 'false' }}"
-        >
-            {% if article.is_read %}
-                未読にする
-            {% else %}
-                既読にする
-            {% endif %}
-        </button>
+          >
+            {{ '未読にする' if article.is_read else '既読にする' }}
+          </button>
 
-        <p>
-            お気に入り:
-            <span class="favorite-status">
-                {% if article.is_favorite %}
-                    お気に入り
-                {% else %}
-                    未登録
-                {% endif %}
-            </span>
-        </p>
-
-        <button
+          <button
             type="button"
-            class="favorite-button"
+            class="btn btn-secondary favorite-button"
             data-article-id="{{ article.id }}"
             data-is-favorite="{{ 'true' if article.is_favorite else 'false' }}"
-        >
-            {% if article.is_favorite %}
-                お気に入り解除
-            {% else %}
-                お気に入りにする
-            {% endif %}
-        </button>
-    </div>
-{% else %}
-    <p>保存済みの記事はありません。</p>
-{% endfor %}
+          >
+            {{ 'お気に入り解除' if article.is_favorite else 'お気に入りにする'
+            }}
+          </button>
+        </div>
+      </div>
 
+      <p class="article-message" role="status"></p>
+    </article>
+
+    {% else %}
+
+    <div class="empty-state">
+      <h3>該当する記事がありません</h3>
+
+      <p>検索条件を変更するか、新しい技術記事を保存してください。</p>
+
+      <a
+        href="{{ url_for('page.external_article_search') }}"
+        class="btn btn-primary"
+      >
+        外部記事を検索する
+      </a>
+    </div>
+
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %} {% block scripts %}
 <script src="{{ url_for('static', filename='js/articles.js') }}"></script>
+{% endblock %}

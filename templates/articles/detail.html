@@ -1,27 +1,118 @@
-<h1>{{ article.title }}</h1>
-<p>著者：{{ article.author_name }}</p>
-<p>概要：{{ article.description or "なし" }}</p>
-<p>タグ：{{ article.tags or "なし" }}</p>
-<p>公開日時：{{ article.published_at or "なし" }}</p>
-<p>
-    既読状態：
-    {% if article.is_read %}
-        既読
-    {% else %}
-        未読
-    {% endif %}
-</p>
-<p>
-    お気に入り：
-    {% if article.is_favorite %}
-        お気に入り
-    {% else %}
-        未登録
-    {% endif %}
-</p>
-<p>
-    元記事：
-    <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">
-        {{ article.url }}
+{% extends "base.html" %} {% block title %}記事詳細 | TechStock{% endblock %} {%
+block content %}
+
+<a href="{{ url_for('page.article_list') }}" class="back-link">
+  ← 保存記事一覧に戻る
+</a>
+
+<div class="page-heading">
+  <h1 class="page-title">記事詳細</h1>
+  <p class="page-description">保存した技術記事の情報を確認できます。</p>
+</div>
+
+<article class="card article-detail">
+  {% if article.cover_image_url is safe_http_url %}
+
+  <img
+    src="{{ article.cover_image_url }}"
+    alt="{{ article.title }}"
+    class="detail-cover"
+  />
+
+  {% endif %}
+
+  <div class="detail-heading">
+    <h2 class="detail-title">{{ article.title }}</h2>
+
+    <div class="article-meta">
+      <span>著者：{{ article.author_name }}</span>
+
+      <span>外部記事ID：{{ article.external_article_id }}</span>
+    </div>
+
+    <div class="article-statuses">
+      <span
+        class="status-label read-status"
+        data-active="{{ 'true' if article.is_read else 'false' }}"
+      >
+        {{ '既読' if article.is_read else '未読' }}
+      </span>
+
+      <span
+        class="status-label favorite-status"
+        data-active="{{ 'true' if article.is_favorite else 'false' }}"
+      >
+        {{ 'お気に入り' if article.is_favorite else '未登録' }}
+      </span>
+    </div>
+  </div>
+
+  <section class="detail-section">
+    <h3 class="section-title">記事概要</h3>
+
+    <p class="detail-description">{{ article.description or "概要なし" }}</p>
+  </section>
+
+  <section class="detail-section">
+    <h3 class="section-title">タグ</h3>
+
+    <div class="tag-list">
+      {% if article.tags %} {% for tag in article.tags.split(",") %}
+      <span class="tag">{{ tag }}</span>
+      {% endfor %} {% else %}
+      <span class="muted-text">タグなし</span>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="detail-section">
+    <h3 class="section-title">記事情報</h3>
+
+    <dl class="detail-info">
+      <dt>公開日時（UTC）</dt>
+      <dd>
+        {{ article.published_at.strftime('%Y/%m/%d %H:%M') if
+        article.published_at else '不明' }}
+      </dd>
+
+      <dt>保存日時（UTC）</dt>
+      <dd>
+        {{ article.saved_at.strftime('%Y/%m/%d %H:%M') if article.saved_at else
+        '不明' }}
+      </dd>
+
+      <dt>元記事URL</dt>
+      <dd>
+        {% if article.url is safe_http_url %}
+
+        <a
+          href="{{ article.url }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="article-link"
+        >
+          {{ article.url }}
+        </a>
+
+        {% else %} 有効な記事URLがありません。 {% endif %}
+      </dd>
+    </dl>
+  </section>
+
+  {% if article.url is safe_http_url %}
+
+  <div class="detail-actions">
+    <a
+      href="{{ article.url }}"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="btn btn-primary"
+    >
+      元記事を開く ↗
     </a>
-</p>
+  </div>
+
+  {% endif %}
+</article>
+
+{% endblock %}

@@ -1,119 +1,87 @@
-console.log("articles.js が読み込まれました");
-
 const readButtons = document.querySelectorAll(".read-button");
 const favoriteButtons = document.querySelectorAll(".favorite-button");
 
-console.log(readButtons);
-console.log(favoriteButtons);
+async function updateArticleStatus(button, type) {
+  const articleId = button.dataset.articleId;
+  const articleElement = button.closest(".saved-article-card");
 
-readButtons.forEach(function (button) {
-  button.addEventListener("click", function () {
-    const articleId = button.dataset.articleId;
-    const articleElement = button.closest("div");
-    const readStatus = articleElement.querySelector(".read-status");
-    const isRead = button.dataset.isRead === "true";
-    const newIsRead = !isRead;
+  if (!articleElement || button.disabled) {
+    return;
+  }
 
-    console.log(articleId);
-    console.log(isRead);
-    console.log(newIsRead);
-    console.log(readStatus);
+  const messageElement = articleElement.querySelector(".article-message");
 
-    button.disabled = true;
+  const isReadType = type === "read";
 
-    fetch(`/api/articles/${articleId}/read`, {
+  const fieldName = isReadType ? "is_read" : "is_favorite";
+  const datasetKey = isReadType ? "isRead" : "isFavorite";
+  const statusSelector = isReadType ? ".read-status" : ".favorite-status";
+
+  const statusElement = articleElement.querySelector(statusSelector);
+
+  const currentValue = button.dataset[datasetKey] === "true";
+  const newValue = !currentValue;
+
+  const originalButtonText = button.textContent;
+
+  button.disabled = true;
+  button.textContent = "更新中...";
+  messageElement.textContent = "";
+
+  try {
+    const response = await fetch(`/api/articles/${articleId}/${type}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        is_read: newIsRead,
+        [fieldName]: newValue,
       }),
-    })
-      .then(function (response) {
-        return response.json().then(function (data) {
-          return {
-            ok: response.ok,
-            data: data,
-          };
-        });
-      })
-      .then(function (result) {
-        console.log(result);
+    });
 
-        if (!result.ok) {
-          alert(result.data.message);
-          return;
-        }
+    const data = await response.json();
 
-        readStatus.textContent = result.data.is_read ? "既読" : "未読";
-        button.textContent = result.data.is_read ? "未読にする" : "既読にする";
-        button.dataset.isRead = result.data.is_read ? "true" : "false";
-      })
-      .catch(function (error) {
-        console.error(error);
-        alert("通信に失敗しました");
-      })
-      .finally(function () {
-        button.disabled = false;
-      });
+    if (!response.ok) {
+      messageElement.textContent = data.message ?? "更新に失敗しました。";
+
+      button.textContent = originalButtonText;
+      return;
+    }
+
+    const updatedValue = data[fieldName];
+
+    button.dataset[datasetKey] = String(updatedValue);
+    statusElement.dataset.active = String(updatedValue);
+
+    if (isReadType) {
+      statusElement.textContent = updatedValue ? "既読" : "未読";
+
+      button.textContent = updatedValue ? "未読にする" : "既読にする";
+    } else {
+      statusElement.textContent = updatedValue ? "お気に入り" : "未登録";
+
+      button.textContent = updatedValue ? "お気に入り解除" : "お気に入りにする";
+    }
+
+    messageElement.textContent = data.message;
+  } catch (error) {
+    console.error(error);
+
+    messageElement.textContent = "通信に失敗しました。";
+    button.textContent = originalButtonText;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+readButtons.forEach(function (button) {
+  button.addEventListener("click", function () {
+    updateArticleStatus(button, "read");
   });
 });
 
 favoriteButtons.forEach(function (button) {
   button.addEventListener("click", function () {
-    const articleId = button.dataset.articleId;
-    const isFavorite = button.dataset.isFavorite === "true";
-    const newIsFavorite = !isFavorite;
-    const articleElement = button.closest("div");
-    const favoriteStatus = articleElement.querySelector(".favorite-status");
-
-    console.log(articleId);
-    console.log(isFavorite);
-    console.log(newIsFavorite);
-    console.log(favoriteStatus);
-
-    button.disabled = true;
-
-    fetch(`/api/articles/${articleId}/favorite`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        is_favorite: newIsFavorite,
-      }),
-    })
-      .then(function (response) {
-        return response.json().then(function (data) {
-          return {
-            ok: response.ok,
-            data: data,
-          };
-        });
-      })
-      .then(function (result) {
-        console.log(result);
-
-        if (!result.ok) {
-          alert(result.data.message);
-          return;
-        }
-
-        favoriteStatus.textContent = result.data.is_favorite
-          ? "お気に入り"
-          : "未登録";
-        button.dataset.isFavorite = result.data.is_favorite ? "true" : "false";
-        button.textContent = result.data.is_favorite
-          ? "お気に入り解除"
-          : "お気に入りにする";
-      })
-      .catch(function (error) {
-        console.error(error);
-        alert("通信に失敗しました");
-      })
-      .finally(function () {
-        button.disabled = false;
-      });
+    updateArticleStatus(button, "favorite");
   });
 });

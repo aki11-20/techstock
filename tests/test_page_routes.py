@@ -66,3 +66,23 @@ def test_article_detail_not_found(client):
     response = client.get("/articles/99999")
 
     assert response.status_code == 404
+
+def test_article_detail_with_invalid_url(client):
+    article = Article(
+        external_article_id=123,
+        title="Flask入門",
+        url="javascript:alert(1)",
+        author_name="Aki"
+    )
+
+    db.session.add(article)
+    db.session.commit()
+
+    response = client.get(f"/articles/{article.id}")
+
+    assert response.status_code == 200
+
+    html = response.get_data(as_text=True)
+
+    assert "javascript:" not in html
+    assert "有効な記事URLがありません。" in html

@@ -1,22 +1,128 @@
-<h1>API検索履歴</h1>
-{% for history in histories %}
-<p>
-  検索キーワード: {{ history.query }}<br />
-  ページ: {{ history.page }}<br />
-  1ページの件数: {{ history.per_page }}<br />
-  検索対象日数: {% if history.top_days is not none %} {{ history.top_days }} {%
-  else %} 指定なし {% endif %}
-  <br />
-  取得件数: {{ history.result_count }}<br />
-  HTTPステータス: {% if history.http_status is not none %} {{
-  history.http_status }} {% else %} 取得できず {% endif %}
-  <br />
-  検索日時: {{ history.searched_at }}<br />
-  成否: {% if history.success %} 成功 {% else %} 失敗 {% endif %} {% if not
-  history.success %}
-  <br />
-  エラー内容: {{ history.error_message }} {% endif %}
-</p>
-{% else %}
-<p>API検索履歴はありません。</p>
-{% endfor %}
+{% extends "base.html" %}
+
+{% block title %}API検索履歴 | TechStock{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <h1 class="page-title">API検索履歴</h1>
+    <p class="page-description">
+        外部APIの検索結果や通信エラーを確認できます。
+    </p>
+</div>
+
+<section class="history-section">
+
+    <div class="results-heading">
+
+        <h2 class="section-title">検索履歴</h2>
+
+        <span class="result-count">
+            {{ histories | length }}件
+        </span>
+
+    </div>
+
+    {% if histories %}
+
+    <div class="history-table-container">
+
+        <div class="table-scroll"
+             tabindex="0"
+             role="region"
+             aria-label="API検索履歴テーブル">
+
+            <table class="history-table">
+
+                <thead>
+                    <tr>
+                        <th scope="col">検索日時（UTC）</th>
+                        <th scope="col">キーワード</th>
+                        <th scope="col">ページ</th>
+                        <th scope="col">表示件数</th>
+                        <th scope="col">対象日数</th>
+                        <th scope="col">取得件数</th>
+                        <th scope="col">HTTPステータス</th>
+                        <th scope="col">成否</th>
+                        <th scope="col">エラー内容</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for history in histories %}
+
+                    <tr>
+
+                        <td class="history-date">
+                            {{ history.searched_at.strftime('%Y/%m/%d %H:%M:%S') if history.searched_at else '不明' }}
+                        </td>
+
+                        <td class="history-keyword">
+                            {{ history.query }}
+                        </td>
+
+                        <td class="history-number">
+                            {{ history.page }}
+                        </td>
+
+                        <td class="history-number">
+                            {{ history.per_page }}
+                        </td>
+
+                        <td class="history-number">
+                            {{ history.top_days if history.top_days is not none else '指定なし' }}
+                        </td>
+
+                        <td class="history-number">
+                            {{ history.result_count }}
+                        </td>
+
+                        <td class="history-number">
+                            {{ history.http_status if history.http_status is not none else '取得できず' }}
+                        </td>
+
+                        <td>
+                            <span class="status-label {{ 'history-success' if history.success else 'history-failure' }}">
+                                {{ '成功' if history.success else '失敗' }}
+                            </span>
+                        </td>
+
+                        <td class="history-error">
+                            {{ history.error_message or '—' }}
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    {% else %}
+
+    <div class="empty-state">
+
+        <h3>API検索履歴はありません</h3>
+
+        <p>
+            外部記事検索を行うと、検索履歴が記録されます。
+        </p>
+
+        <a href="{{ url_for('page.external_article_search') }}"
+           class="btn btn-primary">
+            外部記事を検索する
+        </a>
+
+    </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}
