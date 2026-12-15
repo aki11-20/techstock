@@ -4,10 +4,12 @@ const searchResults = document.getElementById("search-results");
 const previousButton = document.getElementById("previous-button");
 const nextButton = document.getElementById("next-button");
 const currentPageElement = document.getElementById("current-page");
+const searchStatus = document.getElementById("search-status");
 
 let currentPage = 1;
 let isSearching = false;
 let searchConditions = null;
+let hasNextPage = false;
 
 const perPage = 10;
 
@@ -47,9 +49,7 @@ function createTextElement(tagName, text, className = "") {
 }
 
 function showSearchMessage(message) {
-  searchResults.replaceChildren(
-    createTextElement("p", message, "search-message"),
-  );
+  searchStatus.textContent = message;
 }
 
 async function saveArticle(article, saveButton, messageElement) {
@@ -167,8 +167,8 @@ function createArticleCard(article) {
   return articleElement;
 }
 
-async function searchArticles() {
-  if (isSearching || !searchConditions) {
+async function searchArticles(targetPage, conditions) {
+  if (isSearching || !conditions) {
     return;
   }
 
@@ -182,13 +182,13 @@ async function searchArticles() {
   showSearchMessage("記事を検索しています...");
 
   const params = new URLSearchParams({
-    q: searchConditions.keyword,
-    page: String(currentPage),
+    q: conditions.keyword,
+    page: String(targetPage),
     per_page: String(perPage),
   });
 
-  if (searchConditions.topDays) {
-    params.set("top", searchConditions.topDays);
+  if (conditions.topDays) {
+    params.set("top", conditions.topDays);
   }
 
   try {
@@ -201,20 +201,25 @@ async function searchArticles() {
       return;
     }
 
-    if (data.articles.length === 0) {
-      showSearchMessage("該当する記事がありません。");
-      return;
-    }
-
     const fragment = document.createDocumentFragment();
 
-    data.articles.forEach(function (article) {
-      fragment.appendChild(createArticleCard(article));
-    });
+    if (data.articles.length === 0) {
+      fragment.appendChild(
+        createTextElement("p", "該当する記事がありません。", "search-message"),
+      );
+    } else {
+      data.articles.forEach(function (article) {
+        fragment.appendChild(createArticleCard(article));
+      });
+    }
 
     searchResults.replaceChildren(fragment);
 
-    nextButton.disabled = data.articles.length < perPage;
+    currentPage = targetPage;
+    searchConditions = conditions;
+    hasNextPage = data.articles.length >= perPage;
+
+    showSearchMessage("");
   } catch (error) {
     console.error(error);
 
@@ -227,7 +232,9 @@ async function searchArticles() {
     searchButton.disabled = false;
     searchButton.textContent = "検索";
 
-    previousButton.disabled = currentPage === 1;
+    previousButton.disabled = !searchConditions || currentPage === 1;
+
+    nextButton.disabled = !hasNextPage;
 
     currentPageElement.textContent = `${currentPage}ページ目`;
   }
@@ -240,14 +247,19 @@ searchForm.addEventListener("submit", function (event) {
     return;
   }
 
-  searchConditions = {
-    keyword: document.getElementById("keyword").value.trim(),
+  const keyword = document.getElementById("keyword").value.trim();
+
+  if (!keyword) {
+    showSearchMessage("検索キーワードを入力してください。");
+    return;
+  }
+
+  const conditions = {
+    keyword: keyword,
     topDays: document.getElementById("top-days").value,
   };
 
-  currentPage = 1;
-
-  searchArticles();
+  searchArticles(1, conditions);
 });
 
 nextButton.addEventListener("click", function () {
@@ -255,9 +267,7 @@ nextButton.addEventListener("click", function () {
     return;
   }
 
-  currentPage += 1;
-
-  searchArticles();
+  searchArticles(currentPage + 1, searchConditions);
 });
 
 previousButton.addEventListener("click", function () {
@@ -265,7 +275,5 @@ previousButton.addEventListener("click", function () {
     return;
   }
 
-  currentPage -= 1;
-
-  searchArticles();
+  searchArticles(currentPage - 1, searchConditions);
 });

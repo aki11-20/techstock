@@ -3,7 +3,7 @@ const favoriteButtons = document.querySelectorAll(".favorite-button");
 
 async function updateArticleStatus(button, type) {
   const articleId = button.dataset.articleId;
-  const articleElement = button.closest(".saved-article-card");
+  const articleElement = button.closest(".js-article-card");
 
   if (!articleElement || button.disabled) {
     return;

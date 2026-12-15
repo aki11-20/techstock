@@ -129,7 +129,7 @@
   <div class="saved-articles-grid">
     {% for article in articles %}
 
-    <article class="saved-article-card">
+    <article class="saved-article-card js-article-card">
       <h3 class="article-title">
         <a href="{{ url_for('page.article_detail', article_id=article.id) }}">
           {{ article.title }}
@@ -140,13 +140,13 @@
         <span>著者：{{ article.author_name }}</span>
 
         <span>
-          公開日： {{ article.published_at.strftime('%Y/%m/%d') if
-          article.published_at else '不明' }} (UTC)
+          公開日時：{{ article.published_at.strftime('%Y/%m/%d %H:%M:%S')
+          if article.published_at else '不明' }} (UTC)
         </span>
 
         <span>
-          保存日： {{ article.saved_at.strftime('%Y/%m/%d') if article.saved_at
-          else '不明' }} (UTC)
+          保存日時：{{ article.saved_at.strftime('%Y/%m/%d %H:%M:%S')
+          if article.saved_at else '不明' }} (UTC)
         </span>
       </div>
 

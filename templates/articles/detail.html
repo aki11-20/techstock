@@ -10,7 +10,7 @@ block content %}
   <p class="page-description">保存した技術記事の情報を確認できます。</p>
 </div>
 
-<article class="card article-detail">
+<article class="card article-detail js-article-card">
   {% if article.cover_image_url is safe_http_url %}
 
   <img
@@ -30,21 +30,45 @@ block content %}
       <span>外部記事ID：{{ article.external_article_id }}</span>
     </div>
 
-    <div class="article-statuses">
-      <span
-        class="status-label read-status"
-        data-active="{{ 'true' if article.is_read else 'false' }}"
-      >
+    <div class="saved-article-footer">
+      <div class="article-statuses">
+        <span
+          class="status-label read-status"
+          data-active="{{ 'true' if article.is_read else 'false' }}"
+        >
         {{ '既読' if article.is_read else '未読' }}
-      </span>
+        </span>
 
-      <span
-        class="status-label favorite-status"
-        data-active="{{ 'true' if article.is_favorite else 'false' }}"
-      >
-        {{ 'お気に入り' if article.is_favorite else '未登録' }}
-      </span>
+        <span
+          class="status-label favorite-status"
+          data-active="{{ 'true' if article.is_favorite else 'false' }}"
+        >
+          {{ 'お気に入り' if article.is_favorite else '未登録' }}
+        </span>
+      </div>
+
+      <div class="article-controls">
+        <button
+        type="button"
+        class="btn btn-secondary read-button"
+        data-article-id="{{ article.id }}"
+        data-is-read="{{ 'true' if article.is_read else 'false' }}"
+        >
+          {{ '未読にする' if article.is_read else '既読にする' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn btn-secondary favorite-button"
+          data-article-id="{{ article.id }}"
+          data-is-favorite="{{ 'true' if article.is_favorite else 'false' }}"
+        >
+          {{ 'お気に入り解除' if article.is_favorite else 'お気に入りにする' }}
+        </button>
+      </div>
     </div>
+
+    <p class="article-message" role="status"></p>
   </div>
 
   <section class="detail-section">
@@ -71,13 +95,13 @@ block content %}
     <dl class="detail-info">
       <dt>公開日時（UTC）</dt>
       <dd>
-        {{ article.published_at.strftime('%Y/%m/%d %H:%M') if
+        {{ article.published_at.strftime('%Y/%m/%d %H:%M:%S') if
         article.published_at else '不明' }}
       </dd>
 
       <dt>保存日時（UTC）</dt>
       <dd>
-        {{ article.saved_at.strftime('%Y/%m/%d %H:%M') if article.saved_at else
+        {{ article.saved_at.strftime('%Y/%m/%d %H:%M:%S') if article.saved_at else
         '不明' }}
       </dd>
 
@@ -115,4 +139,8 @@ block content %}
   {% endif %}
 </article>
 
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/articles.js') }}"></script>
 {% endblock %}

@@ -5,6 +5,12 @@ from utils.url_utils import is_safe_http_url
 
 BASE_URL = "https://dev.to/api"
 
+MAX_ARTICLE_ID = 2147483647
+MAX_TITLE_LENGTH = 255
+MAX_AUTHOR_NAME_LENGTH = 255
+MAX_URL_LENGTH = 500
+MAX_TEXT_BYTES = 65535
+
 class ForemServiceError(Exception):
     def __init__(self, message, http_status=None):
         super().__init__(message)
@@ -24,7 +30,10 @@ def transform_article(article, http_status=None):
                 f"Forem APIの記事データに必須項目がありません: {field}", http_status
             )
 
-    if type(article["id"]) is not int or article["id"] <= 0:
+    if (
+        type(article["id"]) is not int
+        or not 1 <= article["id"] <= MAX_ARTICLE_ID
+    ):
         raise ForemServiceError(
             "Forem APIの記事IDが不正です", http_status
         )
@@ -34,6 +43,18 @@ def transform_article(article, http_status=None):
             raise ForemServiceError(
                 f"Forem APIの記事データの値が不正です: {field}", http_status
             )
+
+    if len(article["title"]) > MAX_TITLE_LENGTH:
+        raise ForemServiceError(
+            "Forem APIの記事タイトルが最大文字数を超えています",
+            http_status
+        )
+
+    if len(article["url"]) > MAX_URL_LENGTH:
+        raise ForemServiceError(
+            "Forem APIの記事URLが最大文字数を超えています",
+            http_status
+        )
 
     if not is_safe_http_url(article["url"]):
         raise ForemServiceError(
@@ -50,6 +71,13 @@ def transform_article(article, http_status=None):
         raise ForemServiceError(
             "Forem APIの記事データの著者名が不正です", http_status
         )
+
+    if len(author_name) > MAX_AUTHOR_NAME_LENGTH:
+        raise ForemServiceError(
+            "Forem APIの記事データの著者名が最大文字数を超えています",
+            http_status
+        )
+
 
     tag_list = article.get("tag_list", [])
 
@@ -76,7 +104,10 @@ def transform_article(article, http_status=None):
 
     cover_image_url = article.get("cover_image")
 
-    if not is_safe_http_url(cover_image_url):
+    if (
+        not is_safe_http_url(cover_image_url)
+        or len(cover_image_url) > MAX_URL_LENGTH
+    ):
         cover_image_url = None
 
     published_at = article.get("published_at")
@@ -91,6 +122,30 @@ def transform_article(article, http_status=None):
                 "Forem APIの記事データの公開日時が不正です",
                 http_status
             ) from e
+
+    description = article.get("description")
+
+    try:
+        if (
+            description is not None
+            and len(description.encode("utf-8")) > MAX_TEXT_BYTES
+        ):
+            raise ForemServiceError(
+                "Forem APIの記事概要が最大容量を超えています",
+                http_status
+            )
+
+        if len(",".join(tag_list).encode("utf-8")) > MAX_TEXT_BYTES:
+            raise ForemServiceError(
+                "Forem APIの記事タグが最大容量を超えています",
+                http_status
+            )
+
+    except UnicodeEncodeError as e:
+        raise ForemServiceError(
+            "Forem APIの記事データに不正な文字が含まれています",
+            http_status
+        ) from e
 
     return {
         "external_article_id": article["id"],
@@ -161,10 +216,17 @@ def get_article_detail(external_article_id):
 
     if not isinstance(data, dict):
         raise ForemServiceError(
-            "Forem APIの記事詳細データ形式が不正です", http_status
+            "Forem APIの記事詳細データ形式が不正です",
+            http_status
         )
 
     transformed_article = transform_article(data, http_status)
+
+    if transformed_article["external_article_id"] != external_article_id:
+        raise ForemServiceError(
+            "Forem APIから取得した記事IDが要求した記事IDと一致しません",
+            http_status
+        )
 
     return transformed_article, http_status
 

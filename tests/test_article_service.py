@@ -12,6 +12,8 @@ from services.article_service import (
     update_read_status,
     update_favorite_status
 )
+from unittest.mock import patch
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
 
 @pytest.fixture
@@ -233,3 +235,114 @@ def test_get_articles_order(saved_article, article_data):
         article.external_article_id
         for article in articles
     ] == [456, 123]
+
+def test_save_article_rollback(app, article_data):
+    with patch.object(
+        db.session,
+        "commit",
+        side_effect=SQLAlchemyError("DB commit error")
+    ), patch.object(
+        db.session,
+        "rollback",
+        wraps=db.session.rollback
+    ) as mock_rollback:
+        with pytest.raises(SQLAlchemyError):
+            save_article(article_data)
+
+        mock_rollback.assert_called_once()
+
+    assert get_articles() == []
+
+    article = save_article(article_data)
+
+    assert article is not None
+    assert article.external_article_id == 123
+    assert len(get_articles()) == 1
+
+@pytest.mark.parametrize(
+    "update_function, field",
+    [
+        (update_read_status, "is_read"),
+        (update_favorite_status, "is_favorite"),
+    ]
+)
+def test_update_article_status_rollback(
+    saved_article,
+    update_function,
+    field
+):
+    article_id = saved_article.id
+
+    with patch.object(
+        db.session,
+        "commit",
+        side_effect=SQLAlchemyError("DB commit error")
+    ), patch.object(
+        db.session,
+        "rollback",
+        wraps=db.session.rollback
+    ) as mock_rollback:
+        with pytest.raises(SQLAlchemyError):
+            update_function(article_id, True)
+
+        mock_rollback.assert_called_once()
+
+    article = get_article_by_id(article_id)
+
+    assert getattr(article, field) is False
+
+    result = update_function(article_id, True)
+
+    assert getattr(result, field) is True
+
+    db.session.remove()
+
+    article = get_article_by_id(article_id)
+
+    assert getattr(article, field) is True
+
+def test_article_unique_constraint(
+    saved_article,
+    article_data
+):
+    duplicate = Article(
+        external_article_id=123,
+        title=article_data["title"],
+        author_name=article_data["author_name"],
+        url=article_data["url"]
+    )
+
+    db.session.add(duplicate)
+
+    with pytest.raises(IntegrityError):
+        db.session.commit()
+
+    db.session.rollback()
+
+    articles = get_articles()
+
+    assert len(articles) == 1
+    assert articles[0].external_article_id == 123
+
+def test_save_article_duplicate_race(
+    saved_article,
+    article_data
+):
+    with patch(
+        "services.article_service.get_article_by_external_id",
+        side_effect=[None, saved_article]
+    ) as mock_get, patch.object(
+        db.session,
+        "rollback",
+        wraps=db.session.rollback
+    ) as mock_rollback:
+        result = save_article(article_data)
+
+    assert result is None
+    assert mock_get.call_count == 2
+    mock_rollback.assert_called_once()
+
+    articles = get_articles()
+
+    assert len(articles) == 1
+    assert articles[0].external_article_id == 123

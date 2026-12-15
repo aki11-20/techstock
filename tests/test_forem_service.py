@@ -310,3 +310,129 @@ def test_transform_article_with_invalid_cover_url(
     result = transform_article(article_data)
 
     assert result["cover_image_url"] is None
+
+def test_get_article_detail_with_mismatched_id(article_data):
+    article_data["id"] = 456
+
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = article_data
+
+    with patch(
+        "services.forem_service.requests.get",
+        return_value=mock_response
+    ) as mock_get:
+        with pytest.raises(
+            ForemServiceError,
+            match="要求した記事IDと一致しません"
+        ) as exc_info:
+            get_article_detail(123)
+
+    assert exc_info.value.http_status == 200
+    mock_get.assert_called_once()
+
+@pytest.mark.parametrize(
+    "field, value, expected_message",
+    [
+        (
+            "id",
+            2147483648,
+            "記事IDが不正です"
+        ),
+        (
+            "title",
+            "あ" * 256,
+            "記事タイトルが最大文字数を超えています"
+        ),
+        (
+            "user",
+            {"name": "あ" * 256},
+            "著者名が最大文字数を超えています"
+        ),
+        (
+            "url",
+            "https://example.com/" + "a" * 481,
+            "記事URLが最大文字数を超えています"
+        ),
+        (
+            "description",
+            "あ" * 21846,
+            "記事概要が最大容量を超えています"
+        ),
+        (
+            "tag_list",
+            ["あ" * 21846],
+            "記事タグが最大容量を超えています"
+        ),
+        (
+            "tag_list",
+            ["a" * 32768, "b" * 32767],
+            "記事タグが最大容量を超えています"
+        ),
+    ]
+)
+def test_transform_article_exceeds_database_limits(
+    article_data,
+    field,
+    value,
+    expected_message
+):
+    article_data[field] = value
+
+    with pytest.raises(
+        ForemServiceError,
+        match=expected_message
+    ) as exc_info:
+        transform_article(article_data, http_status=200)
+
+    assert exc_info.value.http_status == 200
+
+def test_transform_article_at_database_limits(article_data):
+    article_data["id"] = 2147483647
+    article_data["title"] = "あ" * 255
+    article_data["user"]["name"] = "あ" * 255
+    article_data["url"] = "https://example.com/" + "a" * 480
+    article_data["description"] = "あ" * 21845
+    article_data["tag_list"] = ["a" * 32767, "b" * 32767]
+    article_data["cover_image"] = "https://example.com/" + "a" * 480
+
+    result = transform_article(article_data, http_status=200)
+
+    assert result["external_article_id"] == 2147483647
+    assert len(result["title"]) == 255
+    assert len(result["author_name"]) == 255
+    assert len(result["url"]) == 500
+    assert len(result["description"].encode("utf-8")) == 65535
+    assert len(",".join(result["tags"]).encode("utf-8")) == 65535
+    assert len(result["cover_image_url"]) == 500
+
+def test_transform_article_with_too_long_cover_url(article_data):
+    article_data["cover_image"] = (
+        "https://example.com/" + "a" * 481
+    )
+
+    result = transform_article(article_data)
+
+    assert result["cover_image_url"] is None
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("description", "\ud800"),
+        ("tag_list", ["\ud800"]),
+    ]
+)
+def test_transform_article_with_invalid_unicode(
+    article_data,
+    field,
+    value
+):
+    article_data[field] = value
+
+    with pytest.raises(
+        ForemServiceError,
+        match="不正な文字が含まれています"
+    ) as exc_info:
+        transform_article(article_data, http_status=200)
+
+    assert exc_info.value.http_status == 200
