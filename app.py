@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, redirect, url_for
 from config import Config
 from extensions import db
 from flask_migrate import Migrate
@@ -16,4 +16,4 @@ app.register_blueprint(api_bp)
 
 @app.route("/")
 def index():
-    return "Hello World"
+    return redirect(url_for("page.dashboard"))

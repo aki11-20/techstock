@@ -2,8 +2,21 @@ from flask import Blueprint, render_template, abort, request
 from services.article_service import get_articles, get_article_by_id
 from services.search_history_service import get_search_histories
 from services.dashboard_service import get_dashboard_counts
+from datetime import datetime
 
 page_bp = Blueprint("page", __name__)
+
+def _parse_date(value):
+    try:
+        parsed_date = datetime.strptime(value, "%Y-%m-%d")
+
+        if parsed_date.date().isoformat() != value:
+            return None
+
+        return parsed_date
+
+    except ValueError:
+        return None
 
 @page_bp.route("/articles")
 def article_list():
@@ -14,7 +27,22 @@ def article_list():
     published_to = request.args.get("published_to", "")
     read_status = request.args.get("read_status", "")
     favorite_status = request.args.get("favorite_status", "")
-    if published_from and published_to and published_from > published_to:
+    from_date = None
+    to_date = None
+
+    if published_from:
+        from_date = _parse_date(published_from)
+
+        if from_date is None:
+            return "公開日Fromは正しい日付を指定してください。", 400
+
+    if published_to:
+        to_date = _parse_date(published_to)
+
+        if to_date is None or published_to == "9999-12-31":
+            return "公開日Toは正しい範囲の日付を指定してください。", 400
+
+    if from_date and to_date and from_date > to_date:
         return "公開日Fromは公開日To以前の日付を指定してください。", 400
     articles = get_articles(
         title,

@@ -1,5 +1,7 @@
 import requests
 
+from datetime import datetime
+
 BASE_URL = "https://dev.to/api"
 
 class ForemServiceError(Exception):
@@ -8,6 +10,11 @@ class ForemServiceError(Exception):
         self.http_status = http_status
 
 def transform_article(article, http_status=None):
+    if not isinstance(article, dict):
+        raise ForemServiceError(
+            "Forem APIの記事データ形式が不正です", http_status
+        )
+
     required_fields = ["id", "title", "url"]
 
     for field in required_fields:
@@ -16,102 +23,163 @@ def transform_article(article, http_status=None):
                 f"Forem APIの記事データに必須項目がありません: {field}", http_status
             )
 
+    if type(article["id"]) is not int or article["id"] <= 0:
+        raise ForemServiceError(
+            "Forem APIの記事IDが不正です", http_status
+        )
+
+    for field in ["title", "url"]:
+        if not isinstance(article[field], str) or not article[field].strip():
+            raise ForemServiceError(
+                f"Forem APIの記事データの値が不正です: {field}", http_status
+            )
+
     if not isinstance(article.get("user"), dict):
         raise ForemServiceError("Forem APIの記事データに著者情報がありません", http_status)
 
-    if not article["user"].get("name"):
-        raise ForemServiceError("Forem APIの記事データに著者名がありません", http_status)
+    author_name = article["user"].get("name")
+
+    if not isinstance(author_name, str) or not author_name.strip():
+        raise ForemServiceError(
+            "Forem APIの記事データの著者名が不正です", http_status
+        )
 
     tag_list = article.get("tag_list", [])
+
     if isinstance(tag_list, str):
-        tag_list = [tag.strip() for tag in tag_list.split(",")]
+        tag_list = [tag.strip() for tag in tag_list.split(",") if tag.strip()]
 
     if not isinstance(tag_list, list):
-        raise ForemServiceError("Forem APIの記事データのタグ形式が不正です", http_status)
+        raise ForemServiceError(
+            "Forem APIの記事データのタグ形式が不正です", http_status
+        )
+
+    if not all(isinstance(tag, str) for tag in tag_list):
+        raise ForemServiceError(
+            "Forem APIの記事データのタグの値が不正です", http_status
+        )
+
+    for field in ["description", "published_at", "cover_image"]:
+        value = article.get(field)
+
+        if value is not None and not isinstance(value, str):
+            raise ForemServiceError(
+                f"Forem APIの記事データの値が不正です: {field}", http_status
+            )
+
+    published_at = article.get("published_at")
+
+    if published_at is not None:
+        try:
+            datetime.fromisoformat(
+                published_at.replace("Z", "+00:00")
+            )
+        except ValueError as e:
+            raise ForemServiceError(
+                "Forem APIの記事データの公開日時が不正です",
+                http_status
+            ) from e
 
     return {
         "external_article_id": article["id"],
         "title": article["title"],
         "description": article.get("description"),
-        "author_name": article["user"]["name"],
+        "author_name": author_name,
         "tags": tag_list,
-        "published_at": article.get("published_at"),
+        "published_at": published_at,
         "url": article["url"],
         "cover_image_url": article.get("cover_image")
     }
-def get_article_detail(external_article_id):
-    url = f"{BASE_URL}/articles/{external_article_id}"
 
+def _request_json(url, params=None):
     headers = {
         "Accept": "application/vnd.forem.api-v1+json"
     }
 
     try:
-        response = requests.get(url, headers=headers, timeout=10)
+        response = requests.get(
+            url,
+            params=params,
+            headers=headers,
+            timeout=10
+        )
         response.raise_for_status()
 
         data = response.json()
 
-    except requests.exceptions.Timeout:
-        raise ForemServiceError("Forem APIとの通信がタイムアウトしました")
+    except requests.exceptions.Timeout as e:
+        raise ForemServiceError(
+            "Forem APIとの通信がタイムアウトしました"
+        ) from e
+
     except requests.exceptions.HTTPError as e:
-        raise ForemServiceError(
-            f"Forem APIでHTTPエラーが発生しました: {e.response.status_code}", e.response.status_code
+        http_status = (
+            e.response.status_code
+            if e.response is not None
+            else None
         )
-    except requests.exceptions.ConnectionError:
-        raise ForemServiceError("Forem APIに接続できませんでした")
-    except requests.exceptions.JSONDecodeError:
+
         raise ForemServiceError(
-            "Forem APIから不正なJSONが返されました", response.status_code
-        )
+            f"Forem APIでHTTPエラーが発生しました: {http_status}",
+            http_status
+        ) from e
+
+    except requests.exceptions.ConnectionError as e:
+        raise ForemServiceError(
+            "Forem APIに接続できませんでした"
+        ) from e
+
+    except requests.exceptions.JSONDecodeError as e:
+        raise ForemServiceError(
+            "Forem APIから不正なJSONが返されました",
+            response.status_code
+        ) from e
+
+    except requests.exceptions.RequestException as e:
+        raise ForemServiceError(
+            "Forem APIとの通信中にエラーが発生しました"
+        ) from e
+
+    return data, response.status_code
+
+def get_article_detail(external_article_id):
+    url = f"{BASE_URL}/articles/{external_article_id}"
+
+    data, http_status = _request_json(url)
 
     if not isinstance(data, dict):
         raise ForemServiceError(
-            "Forem APIの記事詳細データ形式が不正です", response.status_code
+            "Forem APIの記事詳細データ形式が不正です", http_status
         )
 
-    transformed_article = transform_article(data, response.status_code)
+    transformed_article = transform_article(data, http_status)
 
-    return transformed_article, response.status_code
+    return transformed_article, http_status
 
 def search_articles(query, page=1, per_page=10, top_days=None):
     url = f"{BASE_URL}/articles/search"
+
     params = {
         "q": query,
         "page": page,
         "per_page": per_page
     }
+
     if top_days is not None:
         params["top"] = top_days
-    headers = {
-        "Accept": "application/vnd.forem.api-v1+json"
-    }
-    try:
-        response = requests.get(url, params=params, headers=headers, timeout=10)
-        response.raise_for_status()
 
-        data = response.json()
+    data, http_status = _request_json(url, params=params)
 
-        if not isinstance(data, list):
-            raise ForemServiceError("Forem APIのレスポンス形式が不正です", response.status_code)
-
-        transformed_articles = []
-
-        for article in data:
-            if not isinstance(article, dict):
-                raise ForemServiceError("Forem APIの記事データ形式が不正です", response.status_code)
-
-            transformed_articles.append(transform_article(article, response.status_code))
-
-        return transformed_articles, response.status_code
-
-    except requests.exceptions.Timeout:
-        raise ForemServiceError("Forem APIとの通信がタイムアウトしました")
-    except requests.exceptions.HTTPError as e:
+    if not isinstance(data, list):
         raise ForemServiceError(
-            f"Forem APIでHTTPエラーが発生しました: {e.response.status_code}", e.response.status_code
+            "Forem APIのレスポンス形式が不正です", http_status
         )
-    except requests.exceptions.ConnectionError:
-        raise ForemServiceError("Forem APIに接続できませんでした")
-    except requests.exceptions.JSONDecodeError:
-        raise ForemServiceError("Forem APIから不正なJSONが返されました", response.status_code)
+
+    transformed_articles = []
+
+    for article in data:
+        transformed_articles.append(
+            transform_article(article, http_status)
+        )
+
+    return transformed_articles, http_status

@@ -1,50 +1,65 @@
 from flask import Blueprint, request, current_app
 from services.forem_service import search_articles, get_article_detail, ForemServiceError
 from services.search_history_service import save_search_history
-from services.article_service import save_article, get_article_by_external_id, update_read_status, update_favorite_status
+from services.article_service import (
+    save_article,
+    get_saved_external_ids,
+    update_read_status,
+    update_favorite_status
+)
 
 api_bp = Blueprint("api", __name__)
+
+def _parse_positive_int(value, max_value=2147483647):
+    if not isinstance(value, str):
+        return None
+
+    if not value.isascii() or not value.isdigit():
+        return None
+
+    try:
+        number = int(value)
+    except ValueError:
+        return None
+
+    if number < 1 or number > max_value:
+        return None
+
+    return number
 
 @api_bp.route("/api/external-articles")
 def external_articles():
     query = request.args.get("q", "").strip()
-    page_value = request.args.get("page", "1")
-    per_page_value = request.args.get("per_page", "10")
+
+    page = _parse_positive_int(
+        request.args.get("page", "1")
+    )
+
+    per_page = _parse_positive_int(
+        request.args.get("per_page", "10"),
+        max_value=30
+    )
+
     top_value = request.args.get("top")
 
-    if not page_value.isdigit():
-        return {
-            "success": False,
-            "message": "pageは1以上の整数を指定してください"
-        }, 400
-    page = int(page_value)
-    if page < 1:
+    if page is None:
         return {
             "success": False,
             "message": "pageは1以上の整数を指定してください"
         }, 400
 
-    if not per_page_value.isdigit():
-        return {
-            "success": False,
-            "message": "per_pageは1~30の整数を指定してください"
-        }, 400
-    per_page = int(per_page_value)
-    if per_page < 1 or per_page > 30:
+    if per_page is None:
         return {
             "success": False,
             "message": "per_pageは1~30の整数を指定してください"
         }, 400
 
     top_days = None
+
     if top_value is not None:
-        if not top_value.isdigit():
-            return {
-                "success": False,
-                "message": "topは1以上の整数を指定してください"
-            }, 400
-        top_days = int(top_value)
-        if top_days < 1:
+        top_days = _parse_positive_int(top_value)
+
+        if top_days is None:
             return {
                 "success": False,
                 "message": "topは1以上の整数を指定してください"
@@ -100,33 +115,48 @@ def external_articles():
             "message": "外部記事の取得に失敗しました"
         }, 502
 
-    for article in articles:
-        saved_article = get_article_by_external_id(
-            article["external_article_id"]
-        )
+    external_article_ids = [
+        article["external_article_id"]
+        for article in articles
+    ]
 
-        article["is_saved"] = saved_article is not None
+    try:
+        saved_external_ids = get_saved_external_ids(
+            external_article_ids
+        )
+    except Exception:
+        current_app.logger.exception("保存済み記事の確認に失敗しました")
+
+        return {
+            "success": False,
+            "message": "保存済み記事の確認に失敗しました"
+        }, 500
+
+    for article in articles:
+        article["is_saved"] = (
+            article["external_article_id"] in saved_external_ids
+        )
 
     return {"articles": articles}
 
 @api_bp.route("/api/external-articles/<external_article_id>/save", methods=["POST"])
 def save_external_article(external_article_id):
-    if not external_article_id.isdigit():
-        return {
-            "success": False,
-            "message": "external_article_idは1以上の整数を指定してください"
-        }, 400
+    external_article_id = _parse_positive_int(
+        external_article_id
+    )
 
-    external_article_id = int(external_article_id)
-    if external_article_id < 1:
+    if external_article_id is None:
         return {
             "success": False,
             "message": "external_article_idは1以上の整数を指定してください"
         }, 400
 
     try:
-        article_data, http_status = get_article_detail(external_article_id)
+        article_data, _ = get_article_detail(external_article_id)
+
     except ForemServiceError as e:
+        current_app.logger.error(f"Forem API記事取得エラー: {e}")
+
         return {
             "success": False,
             "message": "外部記事の取得に失敗しました"
@@ -153,15 +183,9 @@ def save_external_article(external_article_id):
 
 @api_bp.route("/api/articles/<article_id>/read", methods=["PATCH"])
 def update_article_read(article_id):
-    if not article_id.isdigit():
-        return {
-            "success": False,
-            "message": "article_idは1以上の整数を指定してください"
-        }, 400
+    article_id = _parse_positive_int(article_id)
 
-    article_id = int(article_id)
-
-    if article_id < 1:
+    if article_id is None:
         return {
             "success": False,
             "message": "article_idは1以上の整数を指定してください"
@@ -204,15 +228,9 @@ def update_article_read(article_id):
 
 @api_bp.route("/api/articles/<article_id>/favorite", methods=["PATCH"])
 def update_article_favorite(article_id):
-    if not article_id.isdigit():
-        return {
-            "success": False,
-            "message": "article_idは1以上の整数を指定してください"
-        }, 400
+    article_id = _parse_positive_int(article_id)
 
-    article_id = int(article_id)
-
-    if article_id < 1:
+    if article_id is None:
         return {
             "success": False,
             "message": "article_idは1以上の整数を指定してください"
