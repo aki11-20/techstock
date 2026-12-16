@@ -135,7 +135,7 @@ flowchart LR
 ## ディレクトリ構成
 
 ```text
-eba-tech-article-app/
+techstock/
 ├── app.py
 ├── config.py
 ├── extensions.py
